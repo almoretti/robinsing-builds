@@ -14,8 +14,8 @@ for anyone else, and you use it at your own risk. What you pick, and whether you
 ## Getting the banana on board
 
 You don't put it there by hand. In OpenSing, open Settings and tickle the version number. It tries hard to keep its
-secret, and gives in. At the end of Settings, under Add-ons, a shelf appears that wasn't there before, with the banana
-on it. Choose Install. OpenSing warns you first, then fetches these exact files, checks each against the fingerprint
+secret, and gives in. In the Add-ons tab a shelf appears that wasn't there before, with the banana on it. Choose
+Add. OpenSing warns you first, then fetches these exact files, checks each against the fingerprint
 the shelf lists for it, and refuses anything that doesn't match.
 
 ## Good to know

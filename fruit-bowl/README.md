@@ -45,10 +45,10 @@ says "Not found". That's the bowl working: there's nothing to see at the front d
 
 ## Telling a kitchen where the bowl is
 
-In OpenSing, open Settings and go to Add-ons, at the end. On the shelf the banana came from there's a second thing,
-the fruit bowl. Choose Install: OpenSing fetches the kitchen's half of all this, checks each file against the
-fingerprint the shelf lists for it, and refuses anything that doesn't match. A card for the bowl appears. Type the
-bowl's address there and choose Sign in. Your browser opens, the doorman has a look at you, and
+In OpenSing, open the Add-ons tab. On the shelf the banana came from there's a second thing, the fruit bowl.
+Choose Add: OpenSing fetches the kitchen's half of all this, checks each file against the
+fingerprint the shelf lists for it, and refuses anything that doesn't match. The bowl appears on the shelf: click it
+to open it, type the bowl's address there and choose Sign in. Your browser opens, the doorman has a look at you, and
 the kitchen is in. Do the same in each kitchen.
 
 From then on:
