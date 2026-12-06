@@ -5,7 +5,8 @@ small worker with a doorman in front, which the host sets down themselves (READM
 Each kitchen keeps its own bananas, and the bowl has them all:
 - bananas this kitchen has that the bowl doesn't are put in, every two minutes and when one is peeled;
 - the search also finds bananas that are only in the bowl;
-- adding one of those takes it from the bowl (seconds) in place of peeling it (minutes), and it stays in this kitchen.
+- adding one of those takes it from the bowl (seconds) in place of peeling it (minutes), and it stays in this kitchen;
+- and every banana in the bowl is brought to this kitchen by and by, so they are all on its shelf (opensing.keep).
 Throwing a banana away is not passed on. Saved lists are not shared.
 
 Signing in: the host shows the doorman their face in the browser, and the pass he hands back is kept in this computer's
@@ -34,6 +35,7 @@ NAMES = ("backing.m4a", "lead.m4a", "bvox.m4a", "lyrics.json", "video.mp4", "gra
 _cloud = {"at": 0.0, "songs": []}
 _here = set()  # the bananas this kitchen has, from the last look
 _lock = threading.Lock()
+_asked = set()  # bananas this kitchen has been asked to bring in, so each is asked for once
 _wake = threading.Event()  # a banana was just peeled: don't wait for the next pass
 me = None  # what OpenSing gave setup(): this add-on's settings, the keychain, and the party's address
 
@@ -181,6 +183,15 @@ def sync():
         except Exception as e:  # one bad banana doesn't stop the rest; it's tried again on the next pass
             logging.warning("Fruit bowl: couldn't save %s: %s", s["title"], e)
     _cloud["at"] = 0
+    # And the other way: what the bowl has and this kitchen doesn't comes in, one at a time, when the helper is free.
+    keep = getattr(me, "keep", None)  # an OpenSing from before it could
+    wanted = [s for s in catalogue(0) if s["id"] not in _here]
+    if keep:
+        for s in wanted:
+            if s["id"] not in _asked:
+                _asked.add(s["id"])
+                keep(s["id"])
+        me.show("card", f"{len(wanted)} bananas still on their way to this kitchen." if wanted else "")
 
 
 def keep_in_step():

@@ -16,11 +16,11 @@
       "name": "fruit-bowl",
       "title": "Fruit bowl 🍌",
       "description": "A bowl of your own, up on a cloud you rent, shared by your kitchens.",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "path": "fruit-bowl",
       "files": {
-        "addon.json": "19270141e548713071f83a755e49564e3ae223db4929ee42ebca2ddd48252e04",
-        "addon.py": "ae05fd7521b3d0398f196aebc057d5983166291baa9e20e30d4ae285611d3cc0"
+        "addon.json": "5ac5ccdc519a633f19f40bee12675bdebf6e709f4be68bf9f7520cd130fa8d32",
+        "addon.py": "c825453a2b54a8cd7cf3d878c0dd4e9774290b629257e4fb10e5ea5d93943b18"
       }
     }
   ]
