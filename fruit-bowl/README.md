@@ -8,6 +8,11 @@ Nobody here will tell you what a banana is, or what peeling one means. If you fo
 This isn't part of the official OpenSing. One person made it for their own parties. It isn't supported, and you use
 it at your own risk.
 
+## What's in this folder
+
+- `src/index.js`, `schema.sql` and `wrangler.jsonc`: the bowl itself, which you set down once.
+- `cloud.py`: the kitchen's half. OpenSing fetches it by itself; it's here so you can read what it does.
+
 ## What you need
 
 - A spot on the cloud with the orange logo: the one that rents out workers, buckets and small databases, and keeps a
@@ -40,8 +45,10 @@ says "Not found". That's the bowl working: there's nothing to see at the front d
 
 ## Telling a kitchen where the bowl is
 
-In OpenSing, open Settings. Under the banana there's a second card, the fruit bowl. Type the bowl's address and choose
-Sign in. Your browser opens, the doorman has a look at you, and the kitchen is in. Do the same in each kitchen.
+In OpenSing, open Settings. Under the banana there's a second card, the fruit bowl. Choose Get a bowl: OpenSing fetches
+`cloud.py`, the kitchen's half of all this, checks it against a fingerprint it already knows, and refuses anything that
+doesn't match. Then type the bowl's address and choose Sign in. Your browser opens, the doorman has a look at you, and
+the kitchen is in. Do the same in each kitchen.
 
 From then on:
 
