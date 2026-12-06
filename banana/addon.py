@@ -1,14 +1,15 @@
-"""The external search add-on: finds songs on YouTube and downloads their audio with yt-dlp.
+"""The banana: an OpenSing add-on (docs/addons.md in the app says what an add-on is).
 
-Everything that uses yt-dlp is here, so the helper and make.py work without it (PLAN.md step 9: the base install has
-no yt-dlp, and the host turns this on in admin). It's installed from requirements-search.txt.
+It is a source: it finds songs on YouTube and downloads their audio with yt-dlp, which addon.json asks the app to
+install. Everything that uses yt-dlp is here, so OpenSing itself works without it.
 
-Run the checks:    python banana.py --check
+Run the checks, with the app's helper folder on the path:    python addon.py --check
 """
 import difflib
 import functools
 import logging
 import re
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
@@ -142,6 +143,37 @@ def download(video_id, folder):
     if not files:
         raise SongError("There was no audio to download. Try another version or upload a file")
     return files[0], plain(info)
+
+
+def setup(opensing):
+    def find(query):
+        items = search(query)
+        if not items:
+            raise SongError("No official audio with matching lyrics found. Try adding the artist's name")
+        lost = "youtu" not in query and not any(closeness(query, x["title"], x["artist"]) for x in items)
+        return {"items": items, "note": "No song or artist matches what you typed. These are the closest results." if lost else ""}
+
+    def status():
+        from importlib.metadata import PackageNotFoundError, version
+        try:
+            return {"text": f"Banana on board (banana {version('yt-dlp')})."}
+        except PackageNotFoundError:
+            return {"text": "The banana has no peel. Get a fresh one."}
+
+    def fresh(values):
+        done = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "yt-dlp[default]"], capture_output=True, text=True)
+        if done.returncode:
+            raise SongError("No fresh banana today. Check the internet connection and try again.")
+        return "A fresh banana. It's on board the next time OpenSing starts."
+
+    opensing.source(find, download, details)
+    opensing.card(
+        note="A banana that fetches bananas from wherever bananas grow. Without the banana, you only get the bananas you "
+             "already have. Bananas go off, so when the banana stops bringing bananas, get a fresh banana. Don’t ask what "
+             "the banana is. It’s a banana.",
+        actions=[{"name": "fresh", "label": "Get a fresh banana", "run": fresh}],
+        status=status,
+    )
 
 
 def check():

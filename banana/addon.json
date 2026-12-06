@@ -1,0 +1,10 @@
+{
+  "name": "banana",
+  "title": "The banana 🍌",
+  "description": "A banana that fetches bananas from wherever bananas grow.",
+  "version": "2.0.0",
+  "api": 1,
+  "needs": [
+    "yt-dlp[default]"
+  ]
+}

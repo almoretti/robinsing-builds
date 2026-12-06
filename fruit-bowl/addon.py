@@ -1,16 +1,16 @@
-"""The fruit bowl: an OpenSing add-on (the app's helper/addons.py says what an add-on is).
+"""The fruit bowl: an OpenSing add-on (docs/addons.md in the app says what an add-on is).
 
-A bowl of the host's own, kept on a cloud they rent, shared by their kitchens. The bowl itself is a small worker with a
-doorman in front, which the host sets down themselves (the fruit-bowl folder next to this file's source says how).
+It is a store: a bowl of the host's own, kept on a cloud they rent, shared by their kitchens. The bowl itself is a
+small worker with a doorman in front, which the host sets down themselves (README.md in this folder says how).
 Each kitchen keeps its own bananas, and the bowl has them all:
-- every two minutes, bananas this kitchen has that the bowl doesn't are put in;
+- bananas this kitchen has that the bowl doesn't are put in, every two minutes and when one is peeled;
 - the search also finds bananas that are only in the bowl;
 - adding one of those takes it from the bowl (seconds) in place of peeling it (minutes), and it stays in this kitchen.
 Throwing a banana away is not passed on. Saved lists are not shared.
 
 Signing in: the host shows the doorman their face in the browser, and the pass he hands back is kept in this computer's
-keychain (Windows Credential Manager, or the Mac's Keychain), with the bowl's address. The doorman decides how long a
-pass lasts, a month at most; after that the host signs in again.
+keychain, with the bowl's address in the add-on's settings. The doorman decides how long a pass lasts, a month at
+most; after that the host signs in again.
 """
 import base64
 import json
@@ -28,17 +28,14 @@ import requests
 
 from make import norm
 
-KEYRING = "OpenSing Library"
-# Windows keeps at most 1280 characters under one name, and a pass can be longer, so it is kept in two halves.
-PARTS = ("TOKEN", "TOKEN2")
-HALF = 1000
 # Everything a banana may have. Its skin (the original) is kept in the bowl but not taken out: only peeling it again
 # needs it, and it is the largest file.
 NAMES = ("backing.m4a", "lead.m4a", "bvox.m4a", "lyrics.json", "video.mp4", "graphics.cdg", "original")
 _cloud = {"at": 0.0, "songs": []}
 _here = set()  # the bananas this kitchen has, from the last look
 _lock = threading.Lock()
-_party = {}  # the address and key of OpenSing on this computer, from start()
+_wake = threading.Event()  # a banana was just peeled: don't wait for the next pass
+me = None  # what OpenSing gave setup(): this add-on's settings, the keychain, and the party's address
 
 
 def expires(token):
@@ -51,18 +48,25 @@ def expires(token):
 
 
 def saved():
-    """(address, pass) from the keychain; ("", "") when the host hasn't signed in on this computer."""
+    """(address, pass); ("", "") when the host hasn't signed in on this computer."""
     try:
-        import keyring
-        return keyring.get_password(KEYRING, "URL") or "", "".join(keyring.get_password(KEYRING, p) or "" for p in PARTS)
+        return me.settings.get("address", ""), me.secrets.get("pass")
     except Exception:  # no keychain on this computer
         return "", ""
 
 
 def status():
-    """For the card in Settings: the bowl's name ("" before the first sign-in) and when the pass ends."""
+    """For the card in Settings."""
     url, token = saved()
-    return {"at": urlsplit(url).netloc, "until": expires(token)}
+    at, until = urlsplit(url).netloc, expires(token)
+    if not at:
+        return {"text": "The bowl is ready. Say where yours is and sign in.", "hide": ["sign-out"]}
+    if until > time.time():
+        day = time.strftime("%d %B", time.localtime(until)).lstrip("0")
+        return {"text": f"The doorman at {at} knows you until {day}.", "values": {"address": at}, "labels": {"sign-in": "Sign in again"}}
+    return {"text": f"The doorman at {at} has forgotten your face. Sign in again.", "values": {"address": at},
+            "attention": {"text": f"The doorman at {at} has forgotten your face. Sign in again, so this kitchen can reach the bowl.",
+                          "action": "sign-in"}}
 
 
 def ask(method, path, token=None, url=None, **more):
@@ -140,7 +144,7 @@ def upload(s):
     sent = []
     with tempfile.TemporaryDirectory() as tmp:
         for name in NAMES:
-            r = requests.get(f"{_party['server']}/api/files/{s['id']}/{name}", headers=_party["auth"], stream=True, timeout=120)
+            r = requests.get(f"{me.server}/api/files/{s['id']}/{name}", headers=me.auth, stream=True, timeout=120)
             if r.status_code == 404:
                 continue
             r.raise_for_status()
@@ -162,7 +166,7 @@ def upload(s):
 
 def sync():
     """One pass: puts in the bananas the bowl doesn't have."""
-    r = requests.get(f"{_party['server']}/api/songs", headers=_party["auth"], timeout=30)
+    r = requests.get(f"{me.server}/api/songs", headers=me.auth, timeout=30)
     r.raise_for_status()
     local = r.json()
     _here.clear()
@@ -179,36 +183,32 @@ def sync():
     _cloud["at"] = 0
 
 
-def start(server, auth):
-    """The helper calls this once. From then on, while signed in, this kitchen's bananas are kept in the bowl."""
-    _party.update(server=server, auth=auth)
-
-    def keep_in_step():
-        time.sleep(30)  # the helper is still starting
-        while True:
-            try:
-                url, token = saved()
-                if url and expires(token) > time.time():
-                    sync()
-            except Exception as e:
-                logging.warning("Fruit bowl: %s", e)
-            time.sleep(120)
-    threading.Thread(target=keep_in_step, daemon=True).start()
+def keep_in_step():
+    """From when the helper is ready: while signed in, this kitchen's bananas are kept in the bowl."""
+    time.sleep(30)  # the helper is still starting
+    while True:
+        try:
+            url, token = saved()
+            if url and expires(token) > time.time():
+                sync()
+        except Exception as e:
+            logging.warning("Fruit bowl: %s", e)
+        _wake.wait(120)
+        _wake.clear()
 
 
 PAGE = ('<!doctype html><meta charset="utf-8"><title>OpenSing</title>'
         '<body style="font:1.2rem system-ui;margin:15vh auto;max-width:30em;text-align:center">')
 
 
-def sign_in():
+def sign_in(values):
     """The card sends the bowl's address. The host's browser opens the bowl's sign-in page; once the doorman has let
     them in, the bowl hands the browser a form that posts the pass to this computer, on a port open only for that."""
-    import keyring
     import webbrowser
-    address = sys.stdin.readline().strip().rstrip("/")
+    address = values.get("address", "").strip().rstrip("/")
     url = urlsplit(address if "://" in address else f"https://{address}")
     if url.scheme != "https" or "." not in url.netloc:
-        return "That isn't a web address. It looks like bowl.example.com"
+        raise me.Problem("That isn't a web address. It looks like bowl.example.com")
     url, state, got = f"https://{url.netloc}", secrets.token_hex(16), []
 
     class Door(BaseHTTPRequestHandler):
@@ -235,27 +235,39 @@ def sign_in():
         door.handle_request()
     door.server_close()
     if not got:
-        return "Signing in didn't finish. Try again."
+        raise me.Problem("Signing in didn't finish. Try again.")
     try:
         r = ask("GET", "/bananas", got[0], url, timeout=30)
         r.raise_for_status()
         count = len(r.json())
     except Exception:
-        return "There's no fruit bowl at that address. Check it and try again."
-    keyring.set_password(KEYRING, "URL", url)
-    for i, name in enumerate(PARTS):
-        keyring.set_password(KEYRING, name, got[0][i * HALF:(i + 1) * HALF])
-    print(f"The doorman knows you. The bowl has {count} banana{'' if count == 1 else 's'}.")
+        raise me.Problem("There's no fruit bowl at that address. Check it and try again.")
+    me.settings.set("address", url)
+    me.secrets.set("pass", got[0])
+    return f"The doorman knows you. The bowl has {count} banana{'' if count == 1 else 's'}."
 
 
-def sign_out():
-    import keyring
-    for name in ("URL", *PARTS):
-        try:
-            keyring.delete_password(KEYRING, name)
-        except keyring.errors.PasswordDeleteError:
-            pass
-    print("Signed out.")
+def sign_out(values):
+    me.settings.set("address", "")
+    me.secrets.delete("pass")
+    return "Signed out."
+
+
+def setup(opensing):
+    global me
+    me = opensing
+    opensing.store(find, fetch)
+    opensing.on("ready", lambda: threading.Thread(target=keep_in_step, daemon=True).start())
+    opensing.on("song_made", lambda song: _wake.set())
+    opensing.card(
+        note="A bowl of your own, up on a cloud you rent. Every banana peeled in this kitchen goes in the bowl, and your "
+             "other kitchens help themselves instead of peeling it again. A doorman minds the bowl, and he forgets faces "
+             "after a month, so show him yours now and then. Don’t ask where the bowl is. It’s your bowl.",
+        fields=[{"name": "address", "label": "Where your bowl is", "placeholder": "bowl.example.com"}],
+        actions=[{"name": "sign-in", "label": "Sign in", "run": sign_in, "primary": True},
+                 {"name": "sign-out", "label": "Sign out", "run": sign_out}],
+        status=status,
+    )
 
 
 def check():
@@ -270,7 +282,8 @@ def check():
         raise AssertionError("an expired pass was used")
     except RuntimeError:
         pass
-    print("cloud.py: ok")
+    print("fruit bowl: ok")
 
 
-ACTIONS = {"sign-in": sign_in, "sign-out": sign_out, "check": check}
+if __name__ == "__main__":
+    check()

@@ -11,7 +11,7 @@ it at your own risk.
 ## What's in this folder
 
 - `src/index.js`, `schema.sql` and `wrangler.jsonc`: the bowl itself, which you set down once.
-- `cloud.py`: the kitchen's half. OpenSing fetches it by itself; it's here so you can read what it does.
+- `addon.py` and `addon.json`: the kitchen's half. OpenSing fetches them by itself; they're here so you can read what they do.
 
 ## What you need
 
@@ -45,9 +45,10 @@ says "Not found". That's the bowl working: there's nothing to see at the front d
 
 ## Telling a kitchen where the bowl is
 
-In OpenSing, open Settings. Under the banana there's a second card, the fruit bowl. Choose Get a bowl: OpenSing fetches
-`cloud.py`, the kitchen's half of all this, checks it against a fingerprint it already knows, and refuses anything that
-doesn't match. Then type the bowl's address and choose Sign in. Your browser opens, the doorman has a look at you, and
+In OpenSing, open Settings and go to Add-ons, at the end. On the shelf the banana came from there's a second thing,
+the fruit bowl. Choose Install: OpenSing fetches the kitchen's half of all this, checks each file against the
+fingerprint the shelf lists for it, and refuses anything that doesn't match. A card for the bowl appears. Type the
+bowl's address there and choose Sign in. Your browser opens, the doorman has a look at you, and
 the kitchen is in. Do the same in each kitchen.
 
 From then on:
