@@ -169,6 +169,21 @@ def fetch(song, folder, progress):
             **({"made_at": entry["made_at"]} if entry.get("made_at") else {})}
 
 
+def original(song, folder):
+    """A banana's skin, for peeling it afresh in a kitchen that took it from the bowl without (Make again)."""
+    if not saved()[0]:
+        return None
+    with ask("GET", f"/files/{song}/original", stream=True, timeout=300) as r:
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        path = folder / "original.bin"
+        with open(path, "wb") as f:
+            for block in r.iter_content(1 << 20):
+                f.write(block)
+    return path
+
+
 def upload(s):
     """Puts one of this kitchen's bananas in the bowl. It is listed there only once its files have arrived."""
     sent = []
@@ -394,7 +409,10 @@ def sign_out(values):
 def setup(opensing):
     global me
     me = opensing
-    opensing.store(find, fetch)
+    try:
+        opensing.store(find, fetch, original=original)
+    except TypeError:  # an OpenSing from before a store could hand over a skin
+        opensing.store(find, fetch)
     opensing.on("ready", lambda: threading.Thread(target=keep_in_step, daemon=True).start())
     opensing.on("song_made", lambda song: _wake.set())
     opensing.on("song_removed", thrown_away)
